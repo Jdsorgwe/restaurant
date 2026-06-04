@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cart — Ember & Spice</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .cart-layout { display: grid; grid-template-columns: 1fr 380px; gap: 32px; padding-bottom: 80px; }
+  .cart-item {
+    display: flex; align-items: center; gap: 20px;
+    padding: 20px; background: var(--card);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    margin-bottom: 12px; transition: border-color 0.2s;
+  }
+  .cart-item:hover { border-color: rgba(232,184,109,0.2); }
+  .cart-item-icon { font-size: 42px; flex-shrink: 0; }
+  .cart-item-info { flex: 1; }
+  .cart-item-name { font-family: 'Fraunces', serif; font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+  .cart-item-price { font-size: 13px; color: var(--muted); }
+  .cart-item-controls { display: flex; align-items: center; gap: 12px; }
+  .qty-btn {
+    width: 32px; height: 32px; border-radius: 50%;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--text); font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s; font-family: inherit;
+  }
+  .qty-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .cart-item-total { font-family: 'Fraunces', serif; font-size: 18px; color: var(--gold); font-style: italic; min-width: 80px; text-align: right; }
+  .remove-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 18px; padding: 4px; transition: color 0.2s; }
+  .remove-btn:hover { color: var(--red); }
+
+  .summary-card { position: sticky; top: 88px; }
+  .summary-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; font-size: 14px; }
+  .summary-row.total { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 16px; font-size: 18px; font-weight: 700; }
+  .summary-row.total .val { font-family: 'Fraunces', serif; font-size: 24px; color: var(--gold); font-style: italic; }
+
+  .payment-opts { display: flex; gap: 10px; margin-bottom: 16px; }
+  .pay-opt {
+    flex: 1; padding: 12px; border-radius: 12px;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--muted); font-size: 13px; cursor: pointer;
+    transition: all 0.2s; font-family: inherit; text-align: center;
+  }
+  .pay-opt.selected { border-color: var(--gold); color: var(--gold); background: rgba(232,184,109,0.08); font-weight: 600; }
+</style>
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-logo">Ember & Spice</a>
+  <div class="nav-links">
+    <a href="/">Home</a>
+    <a href="/menu">Menu</a>
+    <a href="/orders" class="if-auth" style="display:none">My Orders</a>
+    <a href="/admin" class="if-admin" style="display:none">Admin</a>
+    <a href="/login" class="if-guest">Login</a>
+    <a href="/cart" class="active if-auth" style="display:none">🛒 Cart <span class="cart-badge cart-count" style="display:none"></span></a>
+    <a href="#" class="if-auth btn-gold" onclick="logout()" style="display:none">Logout</a>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-header">
+    <h1>Your <span style="font-style:italic;color:var(--gold)">Cart</span></h1>
+    <p>Review your order before checkout</p>
+  </div>
+
+  <div id="empty-cart" style="display:none">
+    <div class="empty-state">
+      <div class="icon">🛒</div>
+      <h3>Your cart is empty</h3>
+      <p>Add some delicious items from our menu</p>
+      <a href="/menu" class="btn btn-primary mt-16">Browse Menu →</a>
+    </div>
+  </div>
+
+  <div class="cart-layout" id="cart-layout">
+    <div>
+      <div id="cart-items"></div>
+      <a href="/menu" class="btn btn-outline btn-sm mt-8">← Continue Shopping</a>
+    </div>
+    <div class="summary-card card">
+      <h3 class="font-serif" style="font-size:22px;margin-bottom:20px">Order Summary</h3>
+
+      <div id="summary-rows"></div>
+
+      <div class="divider"></div>
+
+      <div class="form-group">
+        <label>Delivery Address</label>
+        <textarea id="address" rows="2" placeholder="Enter your delivery address..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Order Note (optional)</label>
+        <textarea id="note" rows="2" placeholder="Any special instructions?"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Payment Method</label>
+        <div class="payment-opts">
+          <button class="pay-opt selected" data-pay="cash" onclick="selectPay(this)">💵 Cash</button>
+          <button class="pay-opt" data-pay="card" onclick="selectPay(this)">💳 Card</button>
+          <button class="pay-opt" data-pay="transfer" onclick="selectPay(this)">📲 Transfer</button>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-full" onclick="placeOrder()" id="order-btn">Place Order 🍽️</button>
+      <p class="text-muted mt-8" style="font-size:12px;text-align:center" id="auth-note"></p>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="/app.js"></script>
+<script>
+  let selectedPayment = 'cash';
+
+  function selectPay(el) {
+    document.querySelectorAll('.pay-opt').forEach(b => b.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedPayment = el.dataset.pay;
+  }
+
+  function renderCart() {
+    const cart = getCart();
+    const emptyEl = document.getElementById('empty-cart');
+    const layoutEl = document.getElementById('cart-layout');
+
+    if (!cart.length) {
+      emptyEl.style.display = '';
+      layoutEl.style.display = 'none';
+      return;
+    }
+    emptyEl.style.display = 'none';
+    layoutEl.style.display = 'grid';
+
+    const itemsEl = document.getElementById('cart-items');
+    itemsEl.innerHTML = cart.map(item => `
+      <div class="cart-item">
+        <div class="cart-item-icon">${item.image}</div>
+        <div class="cart-item-info">
+          <div class="cart-item-name">${item.name}</div>
+          <div class="cart-item-price">${formatPrice(item.price)} each</div>
+        </div>
+        <div class="cart-item-controls">
+          <button class="qty-btn" onclick="changeQty(${item.id},-1)">−</button>
+          <span style="font-weight:600;min-width:20px;text-align:center">${item.quantity}</span>
+          <button class="qty-btn" onclick="changeQty(${item.id},1)">+</button>
+        </div>
+        <div class="cart-item-total">${formatPrice(item.price * item.quantity)}</div>
+        <button class="remove-btn" onclick="removeItem(${item.id})">✕</button>
+      </div>
+    `).join('');
+
+    const subtotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+    const delivery = 500;
+    const total = subtotal + delivery;
+
+    document.getElementById('summary-rows').innerHTML = `
+      <div class="summary-row"><span>Subtotal (${cart.reduce((s,i)=>s+i.quantity,0)} items)</span><span>${formatPrice(subtotal)}</span></div>
+      <div class="summary-row"><span>Delivery fee</span><span>${formatPrice(delivery)}</span></div>
+      <div class="summary-row total"><span>Total</span><span class="val">${formatPrice(total)}</span></div>
+    `;
+  }
+
+  function changeQty(id, delta) {
+    const cart = getCart();
+    const idx = cart.findIndex(i => i.id === id);
+    if (idx === -1) return;
+    cart[idx].quantity += delta;
+    if (cart[idx].quantity <= 0) cart.splice(idx, 1);
+    saveCart(cart);
+    renderCart();
+  }
+
+  function removeItem(id) {
+    const cart = getCart().filter(i => i.id !== id);
+    saveCart(cart);
+    renderCart();
+    toast('Item removed', 'error');
+  }
+
+  async function placeOrder() {
+    if (!currentUser) {
+      toast('Please login to place an order', 'error');
+      setTimeout(() => window.location.href = '/login', 1500);
+      return;
+    }
+    const cart = getCart();
+    if (!cart.length) return;
+    const address = document.getElementById('address').value.trim();
+    if (!address) { toast('Please enter a delivery address', 'error'); return; }
+
+    const btn = document.getElementById('order-btn');
+    btn.textContent = 'Placing order...'; btn.disabled = true;
+    try {
+      const res = await post('/api/orders', {
+        items: cart.map(i => ({ id: i.id, quantity: i.quantity })),
+        address,
+        note: document.getElementById('note').value,
+        payment: selectedPayment
+      });
+      saveCart([]);
+      toast('Order placed successfully! 🎉');
+      setTimeout(() => window.location.href = '/orders', 1500);
+    } catch(e) {
+      toast(e.message, 'error');
+      btn.textContent = 'Place Order 🍽️'; btn.disabled = false;
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    renderCart();
+    setTimeout(() => {
+      if (!currentUser) {
+        document.getElementById('auth-note').textContent = 'You need to login to checkout';
+      }
+    }, 800);
+  });
+</script>
+</body>
+</html>

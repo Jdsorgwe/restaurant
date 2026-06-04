@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — Ember & Spice</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .admin-layout { display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 68px); }
+  .sidebar {
+    background: var(--bg2); border-right: 1px solid var(--border);
+    padding: 32px 16px; position: sticky; top: 68px; height: calc(100vh - 68px);
+    overflow-y: auto;
+  }
+  .sidebar-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); padding: 0 12px; margin-bottom: 8px; margin-top: 24px; }
+  .sidebar-label:first-child { margin-top: 0; }
+  .sidebar-btn {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 12px 16px; border-radius: 12px; border: none;
+    background: transparent; color: var(--muted); font-size: 14px;
+    cursor: pointer; transition: all 0.2s; text-align: left;
+    font-family: inherit; margin-bottom: 2px;
+  }
+  .sidebar-btn:hover { background: var(--card); color: var(--text); }
+  .sidebar-btn.active { background: rgba(232,184,109,0.12); color: var(--gold); font-weight: 600; }
+
+  .admin-content { padding: 40px; overflow-y: auto; }
+
+  /* Stats cards */
+  .stat-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 32px; }
+  .stat-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, transparent 60%, rgba(232,184,109,0.04)); }
+  .stat-card-icon { font-size: 28px; margin-bottom: 12px; }
+  .stat-card-val { font-family: 'Fraunces', serif; font-size: 32px; font-weight: 900; color: var(--gold); }
+  .stat-card-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Tab content */
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Menu form modal */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    z-index: 500; display: flex; align-items: center; justify-content: center;
+    padding: 20px; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 24px; padding: 40px; width: 100%; max-width: 480px;
+    transform: translateY(20px); transition: transform 0.3s;
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal h3 { font-family: 'Fraunces', serif; font-size: 24px; font-weight: 900; margin-bottom: 24px; }
+
+  .status-select {
+    background: var(--bg3); border: 1px solid var(--border);
+    color: var(--text); padding: 6px 12px; border-radius: 8px;
+    font-size: 12px; cursor: pointer; font-family: inherit;
+  }
+
+  .search-input {
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+    border-radius: 50px; padding: 10px 20px; color: var(--text);
+    font-size: 13px; outline: none; font-family: inherit; width: 260px;
+  }
+  .search-input:focus { border-color: var(--gold); }
+</style>
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-logo">Ember & Spice</a>
+  <div class="nav-links">
+    <a href="/">← Back to Site</a>
+    <span class="user-name" style="color:var(--muted);font-size:13px"></span>
+    <a href="#" class="btn-gold" onclick="logout()">Logout</a>
+  </div>
+</nav>
+
+<div class="admin-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-label">Overview</div>
+    <button class="sidebar-btn active" onclick="showTab('dashboard',this)">📊 Dashboard</button>
+
+    <div class="sidebar-label">Management</div>
+    <button class="sidebar-btn" onclick="showTab('orders',this)">🧾 Orders</button>
+    <button class="sidebar-btn" onclick="showTab('menu',this)">🍽️ Menu Items</button>
+    <button class="sidebar-btn" onclick="showTab('users',this)">👥 Customers</button>
+  </aside>
+
+  <!-- Main content -->
+  <main class="admin-content">
+
+    <!-- DASHBOARD -->
+    <div class="tab-panel active" id="tab-dashboard">
+      <div class="flex-between mb-24">
+        <h2 class="font-serif" style="font-size:32px;font-weight:900">Dashboard</h2>
+        <button class="btn btn-outline btn-sm" onclick="loadStats()">↻ Refresh</button>
+      </div>
+      <div class="stat-cards" id="stat-cards"><div class="spinner" style="grid-column:1/-1"></div></div>
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="font-serif" style="font-size:20px;font-weight:700;margin-bottom:20px">Recent Orders</h3>
+          <div id="recent-orders"><div class="spinner"></div></div>
+        </div>
+        <div class="card">
+          <h3 class="font-serif" style="font-size:20px;font-weight:700;margin-bottom:20px">Top Selling Items</h3>
+          <div id="top-items"><div class="spinner"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ORDERS -->
+    <div class="tab-panel" id="tab-orders">
+      <div class="flex-between mb-24">
+        <h2 class="font-serif" style="font-size:32px;font-weight:900">Orders</h2>
+        <div style="display:flex;gap:12px;align-items:center">
+          <select class="status-select" onchange="loadOrders(this.value)">
+            <option value="">All Status</option>
+            <option>pending</option><option>confirmed</option>
+            <option>preparing</option><option>ready</option>
+            <option>delivered</option><option>cancelled</option>
+          </select>
+          <button class="btn btn-outline btn-sm" onclick="loadOrders()">↻ Refresh</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Order ID</th><th>Customer</th><th>Items</th>
+            <th>Total</th><th>Status</th><th>Payment</th><th>Date</th><th>Actions</th>
+          </tr></thead>
+          <tbody id="orders-tbody"><tr><td colspan="8"><div class="spinner"></div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MENU -->
+    <div class="tab-panel" id="tab-menu">
+      <div class="flex-between mb-24">
+        <h2 class="font-serif" style="font-size:32px;font-weight:900">Menu Items</h2>
+        <button class="btn btn-primary" onclick="openItemModal()">+ Add Item</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Icon</th><th>Name</th><th>Category</th><th>Price</th><th>Status</th><th>Actions</th>
+          </tr></thead>
+          <tbody id="menu-tbody"><tr><td colspan="6"><div class="spinner"></div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- USERS -->
+    <div class="tab-panel" id="tab-users">
+      <div class="flex-between mb-24">
+        <h2 class="font-serif" style="font-size:32px;font-weight:900">Customers</h2>
+        <input class="search-input" placeholder="🔍  Search customers..." oninput="filterUsers(this.value)">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Joined</th></tr></thead>
+          <tbody id="users-tbody"><tr><td colspan="5"><div class="spinner"></div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Add/Edit Menu Item Modal -->
+<div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h3 id="modal-title">Add Menu Item</h3>
+    <input type="hidden" id="item-id">
+    <div class="form-group"><label>Item Name</label><input type="text" id="item-name" placeholder="e.g. Jollof Rice"></div>
+    <div class="form-group"><label>Description</label><textarea id="item-desc" rows="2" placeholder="Brief description..."></textarea></div>
+    <div class="grid-2">
+      <div class="form-group"><label>Price (₦)</label><input type="number" id="item-price" placeholder="0"></div>
+      <div class="form-group"><label>Emoji Icon</label><input type="text" id="item-icon" placeholder="🍽️" maxlength="4"></div>
+    </div>
+    <div class="form-group">
+      <label>Category</label>
+      <select id="item-cat"></select>
+    </div>
+    <div class="form-group">
+      <label>Available</label>
+      <select id="item-avail"><option value="1">✅ Available</option><option value="0">❌ Unavailable</option></select>
+    </div>
+    <div style="display:flex;gap:12px;margin-top:8px">
+      <button class="btn btn-primary" style="flex:1" onclick="saveItem()">Save Item</button>
+      <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="/app.js"></script>
+<script>
+  let allUsers = [], categories = [];
+
+  // Guard: redirect non-admins
+  setTimeout(async () => {
+    if (!currentUser || currentUser.role !== 'admin') window.location.href = '/login';
+  }, 800);
+
+  function showTab(name, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.sidebar-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    btn.classList.add('active');
+    if (name === 'dashboard') loadStats();
+    if (name === 'orders')    loadOrders();
+    if (name === 'menu')      loadMenuAdmin();
+    if (name === 'users')     loadUsers();
+  }
+
+  // ── Dashboard ──────────────────────────────────────────
+  async function loadStats() {
+    const s = await get('/api/admin/stats');
+    document.getElementById('stat-cards').innerHTML = `
+      <div class="stat-card"><div class="stat-card-icon">🧾</div><div class="stat-card-val">${s.totalOrders}</div><div class="stat-card-label">Total Orders</div></div>
+      <div class="stat-card"><div class="stat-card-icon">💰</div><div class="stat-card-val">${formatPrice(s.totalRevenue)}</div><div class="stat-card-label">Total Revenue</div></div>
+      <div class="stat-card"><div class="stat-card-icon">👥</div><div class="stat-card-val">${s.totalCustomers}</div><div class="stat-card-label">Customers</div></div>
+      <div class="stat-card"><div class="stat-card-icon">⏳</div><div class="stat-card-val">${s.pendingOrders}</div><div class="stat-card-label">Pending Orders</div></div>
+    `;
+    document.getElementById('recent-orders').innerHTML = s.recentOrders.length
+      ? s.recentOrders.map(o => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)">
+            <div><div style="font-weight:600;font-size:14px">#${o.id} — ${o.customer}</div><div style="font-size:12px;color:var(--muted)">${formatDate(o.created_at)}</div></div>
+            <div style="display:flex;gap:8px;align-items:center">${statusBadge(o.status)}<span style="font-family:'Fraunces',serif;color:var(--gold)">${formatPrice(o.total)}</span></div>
+          </div>`).join('')
+      : '<p class="text-muted">No orders yet</p>';
+    document.getElementById('top-items').innerHTML = s.topItems.length
+      ? s.topItems.map((i,idx) => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)">
+            <div style="display:flex;gap:10px;align-items:center">
+              <span style="font-family:'Fraunces',serif;color:var(--gold);font-size:18px">${idx+1}.</span>
+              <span style="font-size:14px">${i.name}</span>
+            </div>
+            <span class="badge badge-confirmed">${i.total_sold} sold</span>
+          </div>`).join('')
+      : '<p class="text-muted">No sales data yet</p>';
+  }
+
+  // ── Orders ─────────────────────────────────────────────
+  async function loadOrders(status = '') {
+    const url = '/api/orders' + (status ? '?status=' + status : '');
+    const orders = await get(url);
+    const tb = document.getElementById('orders-tbody');
+    if (!orders.length) { tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:40px">No orders found</td></tr>'; return; }
+    tb.innerHTML = orders.map(o => `
+      <tr>
+        <td><strong>#${o.id}</strong></td>
+        <td>${o.customer_name}<br><span style="font-size:11px;color:var(--muted)">${o.customer_email}</span></td>
+        <td style="max-width:200px;font-size:12px;color:var(--muted)">${o.items_summary||''}</td>
+        <td><span style="font-family:'Fraunces',serif;color:var(--gold)">${formatPrice(o.total)}</span></td>
+        <td>${statusBadge(o.status)}</td>
+        <td>${payBadge(o.payment)}</td>
+        <td style="font-size:12px;color:var(--muted)">${formatDate(o.created_at)}</td>
+        <td>
+          <select class="status-select" onchange="updateStatus(${o.id},this.value)">
+            ${['pending','confirmed','preparing','ready','delivered','cancelled'].map(s=>`<option value="${s}"${s===o.status?' selected':''}>${s}</option>`).join('')}
+          </select>
+          <select class="status-select" style="margin-top:4px" onchange="updatePayment(${o.id},this.value)">
+            ${['pending','paid','cash','card','transfer'].map(p=>`<option value="${p}"${p===o.payment?' selected':''}>${p}</option>`).join('')}
+          </select>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function updateStatus(id, status) {
+    try { await patch('/api/orders/'+id+'/status', { status }); toast('Status updated'); } catch(e) { toast(e.message,'error'); }
+  }
+  async function updatePayment(id, payment) {
+    try { await patch('/api/orders/'+id+'/payment', { payment }); toast('Payment updated'); } catch(e) { toast(e.message,'error'); }
+  }
+
+  // ── Menu ──────────────────────────────────────────────
+  async function loadMenuAdmin() {
+    const [items, cats] = await Promise.all([get('/api/admin/menu'), get('/api/menu/categories')]);
+    categories = cats;
+    const tb = document.getElementById('menu-tbody');
+    tb.innerHTML = items.map(item => `
+      <tr>
+        <td style="font-size:28px">${item.image}</td>
+        <td><strong>${item.name}</strong><br><span style="font-size:12px;color:var(--muted)">${item.description||''}</span></td>
+        <td>${item.category_name||'-'}</td>
+        <td><span style="font-family:'Fraunces',serif;color:var(--gold)">${formatPrice(item.price)}</span></td>
+        <td><span class="badge ${item.available?'badge-delivered':'badge-cancelled'}">${item.available?'Available':'Unavailable'}</span></td>
+        <td>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-outline btn-sm" onclick="openItemModal(${JSON.stringify(item).replace(/"/g,'&quot;')})">Edit</button>
+            <button class="btn btn-sm" style="background:rgba(232,184,109,0.1);color:var(--gold)" onclick="toggleItem(${item.id})">Toggle</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteItem(${item.id})">Del</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function openItemModal(item) {
+    document.getElementById('modal-title').textContent = item ? 'Edit Item' : 'Add Menu Item';
+    document.getElementById('item-id').value    = item ? item.id : '';
+    document.getElementById('item-name').value  = item ? item.name : '';
+    document.getElementById('item-desc').value  = item ? item.description : '';
+    document.getElementById('item-price').value = item ? item.price : '';
+    document.getElementById('item-icon').value  = item ? item.image : '🍽️';
+    document.getElementById('item-avail').value = item ? item.available : 1;
+    document.getElementById('item-cat').innerHTML = categories.map(c =>
+      `<option value="${c.id}" ${item && item.category_id===c.id?'selected':''}>${c.icon} ${c.name}</option>`
+    ).join('');
+    document.getElementById('modal-overlay').classList.add('open');
+  }
+  function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); }
+
+  async function saveItem() {
+    const id    = document.getElementById('item-id').value;
+    const data  = {
+      name:        document.getElementById('item-name').value,
+      description: document.getElementById('item-desc').value,
+      price:       document.getElementById('item-price').value,
+      image:       document.getElementById('item-icon').value,
+      category_id: document.getElementById('item-cat').value,
+      available:   document.getElementById('item-avail').value == 1,
+    };
+    try {
+      if (id) await put('/api/menu/items/'+id, data);
+      else    await post('/api/menu/items', data);
+      toast('Item saved!'); closeModal(); loadMenuAdmin();
+    } catch(e) { toast(e.message,'error'); }
+  }
+
+  async function deleteItem(id) {
+    if (!confirm('Delete this item?')) return;
+    try { await del('/api/menu/items/'+id); toast('Item deleted'); loadMenuAdmin(); }
+    catch(e) { toast(e.message,'error'); }
+  }
+
+  async function toggleItem(id) {
+    try { await patch('/api/admin/menu/'+id+'/toggle'); toast('Availability toggled'); loadMenuAdmin(); }
+    catch(e) { toast(e.message,'error'); }
+  }
+
+  // ── Users ─────────────────────────────────────────────
+  async function loadUsers() {
+    allUsers = await get('/api/admin/users');
+    renderUsers(allUsers);
+  }
+  function filterUsers(q) {
+    const f = allUsers.filter(u => u.name.toLowerCase().includes(q.toLowerCase()) || u.email.toLowerCase().includes(q.toLowerCase()));
+    renderUsers(f);
+  }
+  function renderUsers(users) {
+    document.getElementById('users-tbody').innerHTML = users.map(u => `
+      <tr>
+        <td><strong>${u.name}</strong></td>
+        <td style="color:var(--muted)">${u.email}</td>
+        <td style="color:var(--muted)">${u.phone||'—'}</td>
+        <td><span class="badge ${u.role==='admin'?'badge-confirmed':'badge-cash'}">${u.role}</span></td>
+        <td style="font-size:12px;color:var(--muted)">${formatDate(u.created_at)}</td>
+      </tr>
+    `).join('');
+  }
+
+  // Init
+  document.addEventListener('DOMContentLoaded', () => setTimeout(loadStats, 600));
+</script>
+</body>
+</html>

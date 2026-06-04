@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Register — Ember & Spice</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+  .auth-wrap { width: 100%; max-width: 440px; padding: 24px; }
+  .auth-logo { font-family: 'Fraunces', serif; font-size: 28px; font-style: italic; color: var(--gold); text-align: center; margin-bottom: 8px; }
+  .auth-sub  { text-align: center; color: var(--muted); font-size: 14px; margin-bottom: 40px; }
+  .auth-card { background: var(--card); border: 1px solid var(--border); border-radius: 24px; padding: 40px; }
+  .auth-card h2 { font-family: 'Fraunces', serif; font-size: 28px; font-weight: 900; margin-bottom: 28px; }
+  .auth-footer { text-align: center; margin-top: 20px; font-size: 13px; color: var(--muted); }
+  .auth-footer a { color: var(--gold); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-logo">Ember & Spice</div>
+  <div class="auth-sub">Create your account to start ordering</div>
+  <div class="auth-card">
+    <h2>Join us 🍽️</h2>
+    <div class="form-group">
+      <label>Full Name</label>
+      <input type="text" id="name" placeholder="Your full name" />
+    </div>
+    <div class="form-group">
+      <label>Email Address</label>
+      <input type="email" id="email" placeholder="you@example.com" />
+    </div>
+    <div class="form-group">
+      <label>Phone Number</label>
+      <input type="tel" id="phone" placeholder="+234 800 000 0000" />
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="password" placeholder="Min. 6 characters" />
+    </div>
+    <button class="btn btn-primary btn-full" id="reg-btn" onclick="doRegister()">Create Account →</button>
+    <div class="auth-footer">
+      Already have an account? <a href="/login">Sign in →</a>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<script src="/app.js"></script>
+<script>
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') doRegister(); });
+
+  async function doRegister() {
+    const name     = document.getElementById('name').value.trim();
+    const email    = document.getElementById('email').value.trim();
+    const phone    = document.getElementById('phone').value.trim();
+    const password = document.getElementById('password').value;
+
+    if (!name || !email || !password) { toast('Please fill in all required fields', 'error'); return; }
+    if (password.length < 6) { toast('Password must be at least 6 characters', 'error'); return; }
+
+    const btn = document.getElementById('reg-btn');
+    btn.textContent = 'Creating account...'; btn.disabled = true;
+    try {
+      const res = await post('/api/auth/register', { name, email, phone, password });
+      toast('Account created! Welcome, ' + res.user.name + ' 🎉');
+      setTimeout(() => window.location.href = '/', 1200);
+    } catch(e) {
+      toast(e.message, 'error');
+      btn.textContent = 'Create Account →'; btn.disabled = false;
+    }
+  }
+</script>
+</body>
+</html>

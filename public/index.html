@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ember & Spice — Fine Nigerian Cuisine</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .hero {
+    min-height: calc(100vh - 68px);
+    display: flex; align-items: center;
+    background: radial-gradient(ellipse at 60% 50%, rgba(232,184,109,0.08) 0%, transparent 60%),
+                radial-gradient(ellipse at 10% 80%, rgba(232,85,85,0.06) 0%, transparent 50%),
+                var(--bg);
+    position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.02'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    pointer-events: none;
+  }
+  .hero-inner { position: relative; z-index: 1; padding: 80px 0; max-width: 700px; }
+  .hero-tag {
+    display: inline-flex; align-items: center; gap: 8px;
+    border: 1px solid rgba(232,184,109,0.3);
+    border-radius: 50px; padding: 6px 16px;
+    font-size: 12px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--gold); margin-bottom: 32px;
+  }
+  .hero-title {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(52px, 8vw, 96px);
+    font-weight: 900; line-height: 1;
+    margin-bottom: 24px;
+  }
+  .hero-title em { font-style: italic; color: var(--gold); }
+  .hero-sub {
+    font-size: 17px; color: var(--muted);
+    line-height: 1.8; max-width: 480px; margin-bottom: 48px;
+  }
+  .hero-ctas { display: flex; gap: 16px; flex-wrap: wrap; }
+  .hero-float {
+    position: absolute; right: 0; top: 50%;
+    transform: translateY(-50%);
+    font-size: 200px; opacity: 0.06;
+    pointer-events: none;
+    animation: floatEmoji 6s ease-in-out infinite;
+  }
+  @keyframes floatEmoji {
+    0%, 100% { transform: translateY(-50%) rotate(-5deg); }
+    50% { transform: translateY(-55%) rotate(5deg); }
+  }
+
+  /* Stats */
+  .stats-row {
+    display: flex; gap: 48px; flex-wrap: wrap;
+    padding: 48px 0; border-top: 1px solid var(--border);
+    margin-top: 80px;
+  }
+  .stat-val {
+    font-family: 'Fraunces', serif;
+    font-size: 42px; font-weight: 900; color: var(--gold);
+  }
+  .stat-label { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+  /* Featured menu */
+  .section { padding: 80px 0; }
+  .section-label {
+    font-size: 11px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--gold); margin-bottom: 12px;
+  }
+  .section-title {
+    font-family: 'Fraunces', serif;
+    font-size: 40px; font-weight: 900; margin-bottom: 8px;
+  }
+  .section-title em { font-style: italic; color: var(--gold); }
+
+  .menu-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 28px;
+    display: flex; flex-direction: column;
+    transition: transform 0.3s, border-color 0.3s;
+    cursor: pointer;
+  }
+  .menu-card:hover { transform: translateY(-6px); border-color: rgba(232,184,109,0.3); }
+  .menu-card-icon { font-size: 52px; margin-bottom: 16px; }
+  .menu-card-name { font-family: 'Fraunces', serif; font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+  .menu-card-desc { font-size: 13px; color: var(--muted); line-height: 1.7; flex: 1; margin-bottom: 20px; }
+  .menu-card-footer { display: flex; justify-content: space-between; align-items: center; }
+  .menu-card-price { font-family: 'Fraunces', serif; font-size: 22px; color: var(--gold); font-style: italic; }
+
+  /* Why us */
+  .why-card {
+    text-align: center; padding: 40px 24px;
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  }
+  .why-icon { font-size: 40px; margin-bottom: 16px; }
+  .why-title { font-family: 'Fraunces', serif; font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+  .why-desc { font-size: 13px; color: var(--muted); line-height: 1.7; }
+
+  /* CTA Banner */
+  .cta-banner {
+    background: linear-gradient(135deg, rgba(232,184,109,0.12), rgba(232,85,85,0.06));
+    border: 1px solid rgba(232,184,109,0.2);
+    border-radius: 24px; padding: 64px;
+    text-align: center; margin-bottom: 80px;
+  }
+  .cta-banner h2 { font-family: 'Fraunces', serif; font-size: 40px; font-weight: 900; margin-bottom: 16px; }
+  .cta-banner p  { color: var(--muted); margin-bottom: 32px; font-size: 15px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="/" class="nav-logo">Ember & Spice</a>
+  <div class="nav-links">
+    <a href="/" class="active">Home</a>
+    <a href="/menu">Menu</a>
+    <a href="/orders" class="if-auth" style="display:none">My Orders</a>
+    <a href="/admin" class="if-admin" style="display:none">Admin</a>
+    <a href="/login" class="if-guest">Login</a>
+    <a href="/register" class="if-guest">Register</a>
+    <a href="/cart" class="if-auth" style="display:none">🛒 Cart <span class="cart-badge cart-count" style="display:none"></span></a>
+    <a href="#" class="if-auth btn-gold" onclick="logout()" style="display:none">Logout</a>
+  </div>
+</nav>
+
+<div class="container">
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="hero-tag">🔥 Open Now · Lagos Island</div>
+      <h1 class="hero-title">Real Food.<br><em>Real Flavour.</em></h1>
+      <p class="hero-sub">
+        Award-winning Nigerian cuisine crafted with passion. From smoky suya platters to 
+        rich egusi — every dish tells a story of culture and fire.
+      </p>
+      <div class="hero-ctas">
+        <a href="/menu" class="btn btn-primary">Browse Menu →</a>
+        <a href="/register" class="btn btn-outline if-guest">Create Account</a>
+        <a href="/orders" class="btn btn-outline if-auth" style="display:none">Track Orders</a>
+      </div>
+    </div>
+    <div class="hero-float">🍛</div>
+  </section>
+
+  <div class="stats-row">
+    <div><div class="stat-val">200+</div><div class="stat-label">Menu Items</div></div>
+    <div><div class="stat-val">15k+</div><div class="stat-label">Happy Customers</div></div>
+    <div><div class="stat-val">4.9★</div><div class="stat-label">Average Rating</div></div>
+    <div><div class="stat-val">30min</div><div class="stat-label">Avg Delivery</div></div>
+  </div>
+</div>
+
+<!-- Featured Items -->
+<div class="container">
+  <section class="section">
+    <div class="section-label">From Our Kitchen</div>
+    <div class="flex-between mb-24">
+      <h2 class="section-title">Fan <em>Favourites</em></h2>
+      <a href="/menu" class="btn btn-outline btn-sm">View All →</a>
+    </div>
+    <div class="grid-3" id="featured-grid">
+      <div class="spinner"></div>
+    </div>
+  </section>
+</div>
+
+<!-- Why Us -->
+<div style="background: var(--bg2); padding: 1px 0;">
+  <div class="container">
+    <section class="section">
+      <div class="section-label" style="text-align:center">Why Choose Us</div>
+      <h2 class="section-title" style="text-align:center;margin-bottom:48px">More than just <em>a meal</em></h2>
+      <div class="grid-4">
+        <div class="why-card"><div class="why-icon">🌿</div><div class="why-title">Fresh Ingredients</div><div class="why-desc">Sourced daily from local markets across Lagos and beyond.</div></div>
+        <div class="why-card"><div class="why-icon">👨‍🍳</div><div class="why-title">Expert Chefs</div><div class="why-desc">Our team brings decades of culinary tradition to every plate.</div></div>
+        <div class="why-card"><div class="why-icon">⚡</div><div class="why-title">Fast Delivery</div><div class="why-desc">Average 30-minute delivery across Lagos Island and Mainland.</div></div>
+        <div class="why-card"><div class="why-icon">💳</div><div class="why-title">Easy Payment</div><div class="why-desc">Pay on delivery or online. Flexible and secure checkout.</div></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- CTA -->
+<div class="container">
+  <div class="cta-banner">
+    <h2>Ready to order?</h2>
+    <p>Browse our full menu and get your favourite dishes delivered hot to your door.</p>
+    <a href="/menu" class="btn btn-primary">Order Now 🍽️</a>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="/app.js"></script>
+<script>
+  async function loadFeatured() {
+    const grid = document.getElementById('featured-grid');
+    try {
+      const items = await get('/api/menu/items');
+      const picks = items.sort(() => Math.random() - 0.5).slice(0, 6);
+      grid.innerHTML = picks.map(item => `
+        <div class="menu-card" onclick="window.location='/menu'">
+          <div class="menu-card-icon">${item.image}</div>
+          <div class="menu-card-name">${item.name}</div>
+          <div class="menu-card-desc">${item.description}</div>
+          <div class="menu-card-footer">
+            <div class="menu-card-price">${formatPrice(item.price)}</div>
+            <button class="btn btn-primary btn-sm" onclick="event.stopPropagation();addToCart({id:${item.id},name:'${item.name.replace(/'/g,"\\'")}',price:${item.price},image:'${item.image}'})">Add +</button>
+          </div>
+        </div>
+      `).join('');
+    } catch(e) {
+      grid.innerHTML = '<p class="text-muted">Could not load menu items.</p>';
+    }
+  }
+  loadFeatured();
+</script>
+</body>
+</html>

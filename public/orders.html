@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Orders — Ember & Spice</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .order-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 28px; margin-bottom: 16px;
+    transition: border-color 0.2s;
+  }
+  .order-card:hover { border-color: rgba(232,184,109,0.2); }
+  .order-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+  .order-id { font-family: 'Fraunces', serif; font-size: 20px; font-weight: 700; }
+  .order-date { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .order-items { font-size: 14px; color: var(--muted); margin-bottom: 16px; line-height: 1.6; }
+  .order-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 16px; border-top: 1px solid var(--border); }
+  .order-total { font-family: 'Fraunces', serif; font-size: 22px; color: var(--gold); font-style: italic; }
+
+  /* Status tracker */
+  .status-track { display: flex; gap: 0; margin: 20px 0; }
+  .track-step {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    position: relative;
+  }
+  .track-step:not(:last-child)::after {
+    content: '';
+    position: absolute; top: 14px; left: 50%; width: 100%;
+    height: 2px; background: var(--border);
+  }
+  .track-step.done:not(:last-child)::after { background: var(--gold); }
+  .track-dot {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--bg3); border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; z-index: 1; transition: all 0.3s;
+  }
+  .track-step.done .track-dot { background: var(--gold); border-color: var(--gold); color: #0f0f0f; }
+  .track-step.active .track-dot { border-color: var(--gold); color: var(--gold); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(232,184,109,0.4)} 50%{box-shadow:0 0 0 8px rgba(232,184,109,0)} }
+  .track-label { font-size: 10px; color: var(--muted); margin-top: 6px; text-align: center; letter-spacing: 0.5px; }
+  .track-step.done .track-label, .track-step.active .track-label { color: var(--gold); }
+</style>
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-logo">Ember & Spice</a>
+  <div class="nav-links">
+    <a href="/">Home</a>
+    <a href="/menu">Menu</a>
+    <a href="/orders" class="active if-auth" style="display:none">My Orders</a>
+    <a href="/admin" class="if-admin" style="display:none">Admin</a>
+    <a href="/login" class="if-guest">Login</a>
+    <a href="/cart" class="if-auth" style="display:none">🛒 Cart <span class="cart-badge cart-count" style="display:none"></span></a>
+    <a href="#" class="if-auth btn-gold" onclick="logout()" style="display:none">Logout</a>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-header">
+    <h1>My <span style="font-style:italic;color:var(--gold)">Orders</span></h1>
+    <p>Track and review your order history</p>
+  </div>
+
+  <div id="orders-list"><div class="spinner"></div></div>
+</div>
+
+<div id="toast"></div>
+<script src="/app.js"></script>
+<script>
+  const STEPS = ['pending','confirmed','preparing','ready','delivered'];
+  const STEP_ICONS = { pending:'🕐', confirmed:'✅', preparing:'👨‍🍳', ready:'📦', delivered:'🎉', cancelled:'❌' };
+
+  function trackHTML(status) {
+    if (status === 'cancelled') return `<div style="color:var(--red);font-size:13px;margin:12px 0">❌ Order was cancelled</div>`;
+    const cur = STEPS.indexOf(status);
+    return `<div class="status-track">
+      ${STEPS.map((s, i) => `
+        <div class="track-step ${i < cur ? 'done' : i === cur ? 'active' : ''}">
+          <div class="track-dot">${STEP_ICONS[s]}</div>
+          <div class="track-label">${s.charAt(0).toUpperCase()+s.slice(1)}</div>
+        </div>
+      `).join('')}
+    </div>`;
+  }
+
+  async function loadOrders() {
+    const el = document.getElementById('orders-list');
+    try {
+      await new Promise(r => setTimeout(r, 400)); // wait for auth
+      if (!currentUser) {
+        el.innerHTML = `<div class="empty-state"><div class="icon">🔒</div><h3>Please log in</h3><p>Sign in to view your orders</p><a href="/login" class="btn btn-primary mt-16">Login →</a></div>`;
+        return;
+      }
+      const orders = await get('/api/orders/my');
+      if (!orders.length) {
+        el.innerHTML = `<div class="empty-state"><div class="icon">🍽️</div><h3>No orders yet</h3><p>Your order history will appear here</p><a href="/menu" class="btn btn-primary mt-16">Start Ordering →</a></div>`;
+        return;
+      }
+      el.innerHTML = orders.map(o => `
+        <div class="order-card">
+          <div class="order-header">
+            <div>
+              <div class="order-id">Order #${o.id}</div>
+              <div class="order-date">${formatDate(o.created_at)}</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              ${statusBadge(o.status)}
+              ${payBadge(o.payment)}
+            </div>
+          </div>
+          ${trackHTML(o.status)}
+          <div class="order-items">🍽️ ${o.items_summary || 'No items'}</div>
+          ${o.address ? `<div style="font-size:12px;color:var(--muted);margin-bottom:12px">📍 ${o.address}</div>` : ''}
+          <div class="order-footer">
+            <div style="font-size:13px;color:var(--muted)">Payment: <strong style="color:var(--text)">${o.payment}</strong></div>
+            <div class="order-total">${formatPrice(o.total)}</div>
+          </div>
+        </div>
+      `).join('');
+    } catch(e) {
+      el.innerHTML = `<div class="empty-state"><div class="icon">⚠️</div><h3>Could not load orders</h3><p>${e.message}</p></div>`;
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => setTimeout(loadOrders, 600));
+</script>
+</body>
+</html>

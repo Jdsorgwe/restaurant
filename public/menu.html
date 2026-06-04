@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Menu — Ember & Spice</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  .filter-bar {
+    display: flex; gap: 10px; flex-wrap: wrap;
+    padding: 24px 0; align-items: center;
+  }
+  .filter-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 20px; border-radius: 50px;
+    border: 1px solid var(--border);
+    background: transparent; color: var(--muted);
+    font-size: 13px; cursor: pointer; transition: all 0.2s;
+    font-family: inherit;
+  }
+  .filter-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+  .filter-btn.active { background: var(--gold); color: #0f0f0f; border-color: var(--gold); font-weight: 600; }
+  .search-box {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 0;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border); border-radius: 50px;
+    padding: 10px 20px;
+  }
+  .search-box input {
+    background: none; border: none; outline: none;
+    color: var(--text); font-size: 13px; font-family: inherit;
+    width: 200px;
+  }
+  .menu-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 24px; padding-bottom: 80px;
+  }
+  .menu-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 28px;
+    display: flex; flex-direction: column;
+    transition: transform 0.3s, border-color 0.3s;
+  }
+  .menu-card:hover { transform: translateY(-4px); border-color: rgba(232,184,109,0.25); }
+  .menu-card-icon { font-size: 48px; margin-bottom: 14px; }
+  .menu-card-cat  { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
+  .menu-card-name { font-family: 'Fraunces', serif; font-size: 19px; font-weight: 700; margin-bottom: 8px; }
+  .menu-card-desc { font-size: 13px; color: var(--muted); line-height: 1.7; flex: 1; margin-bottom: 20px; }
+  .menu-card-footer { display: flex; justify-content: space-between; align-items: center; }
+  .menu-card-price { font-family: 'Fraunces', serif; font-size: 22px; color: var(--gold); font-style: italic; }
+  .qty-control { display: flex; align-items: center; gap: 10px; }
+  .qty-btn {
+    width: 30px; height: 30px; border-radius: 50%;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--text); font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+  }
+  .qty-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .qty-val { font-weight: 600; min-width: 16px; text-align: center; }
+</style>
+</head>
+<body>
+<nav>
+  <a href="/" class="nav-logo">Ember & Spice</a>
+  <div class="nav-links">
+    <a href="/">Home</a>
+    <a href="/menu" class="active">Menu</a>
+    <a href="/orders" class="if-auth" style="display:none">My Orders</a>
+    <a href="/admin" class="if-admin" style="display:none">Admin</a>
+    <a href="/login" class="if-guest">Login</a>
+    <a href="/register" class="if-guest">Register</a>
+    <a href="/cart" class="if-auth" style="display:none">🛒 Cart <span class="cart-badge cart-count" style="display:none"></span></a>
+    <a href="#" class="if-auth btn-gold" onclick="logout()" style="display:none">Logout</a>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-header">
+    <div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);margin-bottom:8px">What's cooking</div>
+    <h1>Our <span style="font-style:italic;color:var(--gold)">Menu</span></h1>
+    <p>Fresh, made-to-order. Every time.</p>
+  </div>
+
+  <div class="filter-bar">
+    <button class="filter-btn active" data-cat="">🍽️ All</button>
+    <div id="cat-filters"></div>
+    <div class="search-box">
+      🔍 <input type="text" id="search" placeholder="Search dishes..." oninput="filterMenu()">
+    </div>
+  </div>
+
+  <div class="menu-grid" id="menu-grid">
+    <div class="spinner"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="/app.js"></script>
+<script>
+  let allItems = [], activeCat = '';
+
+  async function loadMenu() {
+    const [items, cats] = await Promise.all([
+      get('/api/menu/items'), get('/api/menu/categories')
+    ]);
+    allItems = items;
+
+    // Category filters
+    const cf = document.getElementById('cat-filters');
+    cf.innerHTML = cats.map(c => `
+      <button class="filter-btn" data-cat="${c.id}" onclick="setCat(${c.id},this)">${c.icon} ${c.name}</button>
+    `).join('');
+
+    renderMenu(allItems);
+  }
+
+  function setCat(id, el) {
+    activeCat = id;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    filterMenu();
+  }
+
+  document.querySelector('[data-cat=""]').onclick = function() {
+    activeCat = '';
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+    filterMenu();
+  };
+
+  function filterMenu() {
+    const q = document.getElementById('search').value.toLowerCase();
+    let filtered = allItems;
+    if (activeCat) filtered = filtered.filter(i => i.category_id == activeCat);
+    if (q) filtered = filtered.filter(i => i.name.toLowerCase().includes(q) || (i.description||'').toLowerCase().includes(q));
+    renderMenu(filtered);
+  }
+
+  function renderMenu(items) {
+    const grid = document.getElementById('menu-grid');
+    if (!items.length) {
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="icon">🍽️</div><h3>No items found</h3><p>Try a different search or category</p></div>`;
+      return;
+    }
+    grid.innerHTML = items.map(item => {
+      const inCart = getCart().find(i => i.id === item.id);
+      const qty = inCart ? inCart.quantity : 0;
+      return `
+      <div class="menu-card">
+        <div class="menu-card-icon">${item.image}</div>
+        <div class="menu-card-cat">${item.category_name || ''}</div>
+        <div class="menu-card-name">${item.name}</div>
+        <div class="menu-card-desc">${item.description || ''}</div>
+        <div class="menu-card-footer">
+          <div class="menu-card-price">${formatPrice(item.price)}</div>
+          <div id="ctrl-${item.id}">
+            ${qty > 0
+              ? `<div class="qty-control">
+                   <button class="qty-btn" onclick="changeQty(${item.id},-1)">−</button>
+                   <span class="qty-val" id="qty-${item.id}">${qty}</span>
+                   <button class="qty-btn" onclick="changeQty(${item.id},1)">+</button>
+                 </div>`
+              : `<button class="btn btn-primary btn-sm" onclick="handleAdd(${item.id},'${item.name.replace(/'/g,"\\'")}',${item.price},'${item.image}')">Add +</button>`
+            }
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function handleAdd(id, name, price, image) {
+    addToCart({ id, name, price, image });
+    updateCtrl(id);
+  }
+
+  function changeQty(id, delta) {
+    const cart = getCart();
+    const idx = cart.findIndex(i => i.id === id);
+    if (idx === -1) return;
+    cart[idx].quantity += delta;
+    if (cart[idx].quantity <= 0) cart.splice(idx, 1);
+    saveCart(cart);
+    updateCtrl(id);
+  }
+
+  function updateCtrl(id) {
+    const cart = getCart();
+    const item = allItems.find(i => i.id === id);
+    const inCart = cart.find(i => i.id === id);
+    const qty = inCart ? inCart.quantity : 0;
+    const ctrl = document.getElementById('ctrl-' + id);
+    if (!ctrl) return;
+    ctrl.innerHTML = qty > 0
+      ? `<div class="qty-control">
+           <button class="qty-btn" onclick="changeQty(${id},-1)">−</button>
+           <span class="qty-val" id="qty-${id}">${qty}</span>
+           <button class="qty-btn" onclick="changeQty(${id},1)">+</button>
+         </div>`
+      : `<button class="btn btn-primary btn-sm" onclick="handleAdd(${id},'${item.name.replace(/'/g,"\\'")}',${item.price},'${item.image}')">Add +</button>`;
+  }
+
+  loadMenu();
+</script>
+</body>
+</html>
